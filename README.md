@@ -1,13 +1,18 @@
 <div align="center">
   <img src="assets/skill-icon-512x512.png" alt="" width="88">
   <h1>微信动态红包封面</h1>
-  <p>用一张图看拆红包和聊天气泡的效果，或把一段竖屏视频剪成 3 秒动态封面。</p>
+  <p>用几张静态图做循环 GIF，有生图工具就能做动态红包。</p>
   <p><a href="https://github.com/Jacobzhazha/zhazha-red-packet-cover/releases/latest/download/zhazha-red-packet-cover.zip"><strong>下载 Skill</strong></a>　·　<a href="#安装">安装</a>　·　<a href="#用示例图试一遍">运行示例</a>　·　<a href="skills/zhazha-red-packet-cover/templates/prompts.md">设计提示词</a>　·　<a href="README.en.md">English</a></p>
 </div>
 
-![小羊红包封面的构图、拆红包页与聊天气泡预览](assets/preview.png)
+<p align="center">
+  <img src="assets/lantern.gif" width="252" alt="红灯笼在金色山峦上方来回摆动">
+</p>
+<p align="center"><a href="assets/lantern">13 张静态图</a> · 往返播放 · 2 秒循环</p>
 
-同一张图，拆红包时能看到整只小羊，发到聊天里却只剩中间一条。做封面时，先看看祝福语会落在哪里、气泡能露出多少，再决定主角放多高。
+**默认用图片做动图。** 给助手一个主题、一张参考图或一组连续画面，它会优先用静态图合成 GIF。明确说“用这段视频”或“先生成视频”时，再从视频提取画面。
+
+GIF 可以直接看、发给朋友。要提交微信红包封面时，可以同时导出静音 MP4。多图方案全程无需视频生成模型。
 
 ## 安装
 
@@ -27,23 +32,27 @@ python3 -m pip install -r requirements.txt
 
 ## 可以这样说
 
+**从一句话开始**
+
+> 做一个红灯笼轻轻摆动的动态红包。背景用深红色，底下是金边的层层山峦。给我一张两秒循环的 GIF，再导出微信用的 MP4。
+
 **用自己的照片做红包**
 
 > 用这张橘猫照片做一款微信红包封面，祝福语写「好事发生」。先给我看拆红包页和聊天气泡，两个地方都要能看到猫的眼睛。
 
 **把一段视频用两次**
 
-> 这段竖屏视频有 8 秒。把第 0.4 秒到第 6.7 秒的开门动作压到 3 秒做动态封面，完整的 8 秒另存为封面故事。
+> 这段竖屏视频有 8 秒。把第 0.4 秒到第 6.7 秒的开门动作做成 3 秒循环 GIF，完整的 8 秒另存为封面故事。
 
 **让装饰探出红包边缘**
 
 > 用这张白底蝴蝶结做一对挂件。拆红包时挂在右上角，聊天气泡上只露出一个小蝴蝶结。把两种效果放在一起给我看。
 
-还没有素材？从[推门见羊、丝带折纸等六套提示词](skills/zhazha-red-packet-cover/templates/prompts.md)里选一个构图。图片和视频由你选用的创作工具生成，脚本在本地处理已有素材。
+还没有素材？从[灯笼摆动、小猫眨眼、推门见羊等提示词](skills/zhazha-red-packet-cover/templates/prompts.md)里选一个构图。新画面由助手可用的生图工具生成，也可以自己准备图片。合成在本地完成。
 
 ## 用示例图试一遍
 
-在终端运行下面的命令，生成首页同款预览。也可以[下载源码](https://github.com/Jacobzhazha/zhazha-red-packet-cover/archive/refs/heads/main.zip)，解压后从安装依赖开始。
+在终端运行下面的命令，生成上面的灯笼动图。也可以[下载源码](https://github.com/Jacobzhazha/zhazha-red-packet-cover/archive/refs/heads/main.zip)，解压后从安装依赖开始。
 
 ```bash
 git clone https://github.com/Jacobzhazha/zhazha-red-packet-cover.git
@@ -51,18 +60,32 @@ cd zhazha-red-packet-cover
 python3 -m pip install -r requirements.txt
 
 SCRIPT=skills/zhazha-red-packet-cover/scripts/pack_cover.py
+python3 "$SCRIPT" gif --frames assets/lantern --ping-pong --duration 2 --width 360 --output output/lantern.gif
+```
+
+用自己的图片时，把 `assets/lantern` 换成图片文件夹。文件按数字顺序读取，如 `1.png`、`2.png`、`10.png`。也可以在 `--frames` 后逐张列出文件，按指定顺序播放。
+
+- **眨眼、摆动**可以加 `--ping-pong`，自动沿原路返回。门打开、小羊跑出来等单向动作直接顺序播放。
+- **速度**由图片数量和每轮时长决定。脚本不补画中间动作。想更流畅，可以多画几张过渡图。每轮 1–3 秒，每秒最多 25 张，往返时计入回程。
+- **微信用文件**加 `--wechat-mp4 output/cover.mp4` 即可同时导出。只做图片转 GIF 时，安装 Pillow 和 NumPy 即可。
+
+## 静态封面与取景
+
+![小羊红包封面的构图、拆红包页与聊天气泡预览](assets/preview.png)
+
+```bash
 python3 "$SCRIPT" static --input assets/lamb.png --output output/cover.jpg
 python3 "$SCRIPT" preview --input output/cover.jpg --sender "小满" --wish "如意" --output output/preview.png
 ```
 
 打开 `output/preview.png` 查看效果。把 `assets/lamb.png` 换成自己的照片就能重做。Linux 下渲染中文可安装 Noto Sans CJK。
 
-## 动态封面和挂件
+## 指定视频和挂件
 
 以下命令沿用上面的 `SCRIPT`，把 `clip.mp4` 和 `bow.png` 换成自己的文件。
 
 ```bash
-python3 "$SCRIPT" video --input clip.mp4 --start 0.4 --src-duration 6.3 --duration 3 --output output/cover.mp4
+python3 "$SCRIPT" gif --video clip.mp4 --start 0.4 --src-duration 6.3 --duration 3 --output output/cover.gif --wechat-mp4 output/cover.mp4
 python3 "$SCRIPT" story --input clip.mp4 --duration 8 --output output/story.mp4
 
 python3 "$SCRIPT" pendant --kind cover --input bow.png --anchor top-right --width 435 --output output/bow-cover.png
@@ -72,6 +95,7 @@ python3 "$SCRIPT" preview --input output/cover.jpg --cover-pendant output/bow-co
 
 | 命令 | 用途 | 默认输出 |
 | --- | --- | --- |
+| `gif` | 多张静态图或指定视频合成循环动图 | 480 × 640 GIF，3 秒 |
 | `static` | 裁切并压缩静态封面 | 957 × 1278 JPG |
 | `extend9x16` | 给首尾帧上下补边，保留画面两侧 | 960 × 1706 JPG |
 | `video` | 截取动作、变速、裁回竖版封面 | 960 × 1280 MP4，3 秒 |

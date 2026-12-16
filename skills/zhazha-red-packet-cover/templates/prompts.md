@@ -1,8 +1,19 @@
 # 微信红包封面设计提示词
 
-先选主角和动作。动态示例先画最后一帧，再用这张图改出起始帧，最后把两帧按播放顺序交给视频工具。需要竖屏输入时，可用 `extend9x16` 给画面上下补边。
+## 多张静态图组成一个动作
 
-## 动态封面
+先画一张定稿，后续每次附上同一张参考图和一个动作状态。把下面的括号替换成具体内容，每次只出一张独立的画面。
+
+> 以参考图为基准，保持 3:4 竖构图、镜头位置、角色比例、色彩、光线和背景不变。这次只改【动作部位】，状态为【当前动作】。画面上方留给祝福语，底部留给按钮。不要文字、水印、分格、边框或聊天界面。
+
+| 主题 | 各张图依次画什么 | 播放方式 |
+| --- | --- | --- |
+| 红灯笼 | 绳子向左偏 8°、7°、4°、垂直、向右偏 4°、7°、8°，悬挂点不变，流苏略滞后 | 往返 |
+| 小猫眨眼 | 睁眼、眼皮略低、半闭、只留细缝、闭眼 | 往返 |
+| 朱门启春 | 门紧闭、透出一线光、打开四分之一、半开露出羊角、露出小羊、前蹄跨过门槛、站定 | 顺序 |
+| 鎏金造物 | 金箔分散、聚拢、折出身体、长出四肢、折出羊角、丝带环绕、金光掠过 | 顺序 |
+
+用下方的结束帧确定形象，再按表中动作逐张绘制。只有用户明确要求生成视频时，才使用视频提示词。
 
 ### 朱门启春 · 推门见羊
 
@@ -16,7 +27,7 @@
 Edit the reference image with 100% locked identical camera, wall, plum branches, and steps: completely remove the white lamb and close both carved vermilion-and-gold palace double doors flush shut with brass ring knockers centered side by side. Add a dramatic vertical beam of warm golden dawn sunlight glowing softly through the narrow center seam between the closed doors and casting warm light onto the crimson steps. Zero text, zero watermark.
 ```
 
-**3. 3 秒首尾帧动态视频提示词（起始帧 → 结束帧）**
+**3. 仅限指定视频时使用的动作提示词**
 ```text
 Locked-off symmetrical camera, luxury cinematic product reveal. Starting with the carved vermilion-and-gold palace double doors closed flush with warm golden dawn light glowing through the center seam, both doors swing inward smoothly and grandly in unison, unleashing radiant warm winter morning sunlight, drifting golden snowflakes, and fluttering gold plum petals outward. Emerging gracefully from the sunlit snow courtyard, the carved white-jade baby lamb trots briskly forward to the threshold, stepping its front hoof confidently over the step and looking straight into camera with a gentle blink. Smooth luxury commercial motion, zero camera shake, zero text.
 ```
@@ -40,7 +51,7 @@ Studio-isolated 3D sculptural white-jade baby lamb head and tiny folded front ho
 Edit the reference image with 100% locked camera and identical deep velvet burgundy backdrop: completely remove the golden origami lamb, keeping the exact crimson-and-gold S-spiral silk ribbon and golden stardust orbit, and fill the empty central space with dozens of floating triangular brushed champagne-gold origami foil shards swirling inward as if about to assemble mid-air. Zero text, zero watermark.
 ```
 
-**3. 3 秒首尾帧动态视频提示词（起始帧 → 结束帧）**
+**3. 仅限指定视频时使用的动作提示词**
 ```text
 Locked-off studio camera, haute-couture luxury jewelry commercial animation on a deep matte velvet burgundy backdrop. The double-sided matte-crimson silk and brushed champagne-gold ribbon whips and spirals dynamically upward in smooth billowing silk physics while floating faceted champagne-gold triangular origami foil shards accelerate into a shimmering golden vortex at center frame, magnetically snapping, folding, and locking together mid-air to sculpt the gleaming 3D champagne-gold origami baby lamb in mid-leap. A luminous specular light ripples across its metallic facets and champagne stardust orbits gracefully. Zero camera shake, zero text, zero watermark.
 ```

@@ -10,6 +10,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import textwrap
 from pathlib import Path
 
@@ -438,6 +439,153 @@ def cmd_extend9x16(args):
     print(json.dumps({"output": str(out_path), "width": 960, "height": 1706, "inner_3x4_y": [213, 1493]}, ensure_ascii=False, indent=2))
 
 
+def frame_paths(values):
+    paths = [Path(value) for value in values]
+    if len(paths) == 1 and paths[0].is_dir():
+        def key(p):
+            return [int(x) if x.isdigit() else x for x in re.split(r"(\d+)", p.name.casefold())]
+
+        extensions = {".jpg", ".jpeg", ".png", ".webp", ".bmp", ".tif", ".tiff"}
+        paths = sorted((p for p in paths[0].iterdir() if p.is_file()
+                        and not p.name.startswith(".") and p.suffix.lower() in extensions), key=key)
+    if len(paths) < 2:
+        raise ValueError("请提供至少两张不同的静态图，或指定存放序列帧的目录")
+    return paths
+
+
+def load_stills(paths, size):
+    frames = []
+    for path in paths:
+        with Image.open(path) as src:
+            if getattr(src, "is_animated", False):
+                raise ValueError(f"{path} 是动图，请使用静态帧")
+            img = ImageOps.exif_transpose(src)
+            if "A" in img.getbands() or "transparency" in img.info:
+                bg = Image.new("RGBA", img.size, "#ffffff")
+                img = Image.alpha_composite(bg, img.convert("RGBA"))
+            frames.append(ImageOps.fit(img.convert("RGB"), size, Image.Resampling.LANCZOS))
+    return frames
+
+
+def read_video_frames(args, size, count):
+    width, height = size
+    length = args.src_duration or args.duration
+    vf = (f"setpts=PTS-STARTPTS,fps={count}/{length:.6f},"
+          f"scale={width}:{height}:force_original_aspect_ratio=increase,"
+          f"crop={width}:{height},setsar=1")
+    cmd = [resolve_ffmpeg(), "-v", "error", "-nostdin", "-ss", str(args.start),
+           "-t", str(length), "-i", str(Path(args.video).resolve()), "-an", "-vf", vf,
+           "-frames:v", str(count), "-f", "rawvideo", "-pix_fmt", "rgb24", "pipe:1"]
+    frames = []
+    with subprocess.Popen(cmd, stdout=subprocess.PIPE) as proc:
+        while True:
+            buf = proc.stdout.read(width * height * 3)
+            if not buf:
+                break
+            frames.append(Image.frombytes("RGB", size, buf))
+        if proc.wait() or len(frames) < 2:
+            raise ValueError("无法读取足够的视频帧，请检查素材、起点和截取长度")
+    if args.src_duration and len(frames) < count - 1:
+        raise ValueError("视频片段不足指定长度，请缩短 --src-duration")
+    return frames
+
+
+def save_loop(frames, size, duration, out):
+    # 统一调色板，减少静止背景在帧间的色彩跳动。
+    samples = Image.new("RGB", (96, 128 * len(frames)))
+    for i, frame in enumerate(frames):
+        samples.paste(frame.resize((96, 128), Image.Resampling.BOX), (0, 128 * i))
+    palette = samples.quantize(colors=256)
+    images = [frame.resize(size, Image.Resampling.LANCZOS).quantize(
+        palette=palette, dither=Image.Dither.NONE) for frame in frames]
+    first = images[0].tobytes()
+    if all(im.tobytes() == first for im in images[1:]):
+        raise ValueError("所有帧显示相同，请提供有动作变化的画面")
+    # GIF 以 1/100 秒计时，按累计时间取整，避免循环时长漂移。
+    ticks = [round(i * duration * 100 / len(images)) for i in range(len(images) + 1)]
+    delays = [10 * (b - a) for a, b in zip(ticks, ticks[1:])]
+    images[0].save(out, format="GIF", save_all=True, append_images=images[1:],
+                   duration=delays, loop=0, disposal=1, optimize=False)
+    with Image.open(out) as result:
+        total = 0
+        for i in range(result.n_frames):
+            result.seek(i)
+            result.load()
+            total += result.info["duration"]
+        if result.n_frames < 2 or total != ticks[-1] * 10 or result.info.get("loop") != 0:
+            raise ValueError("GIF 帧数、时长或循环设置异常")
+        return {"frames": result.n_frames, "duration_s": total / 1000, "loop": 0,
+                "width": result.width, "height": result.height, "bytes": out.stat().st_size}
+
+
+def write_cover_movie(frames, duration, out):
+    ffmpeg = resolve_ffmpeg()
+    count = round(duration * 25)
+    cmd = [ffmpeg, "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24",
+           "-s", "960x1280", "-r", "25", "-i", "pipe:0", "-an", "-c:v", "libx264",
+           "-pix_fmt", "yuv420p", "-b:v", "2000k", "-maxrate", "2400k",
+           "-bufsize", "2400k", "-movflags", "+faststart", str(out)]
+    with subprocess.Popen(cmd, stdin=subprocess.PIPE) as proc:
+        for i in range(count):
+            proc.stdin.write(frames[i * len(frames) // count].tobytes())
+        proc.stdin.close()
+        if proc.wait():
+            raise ValueError("MP4 编码失败")
+    info = probe_mp4_with_ffmpeg(ffmpeg, out)
+    info.pop("wechat_story_compliant")
+    if not info["wechat_dynamic_compliant"] or (info["width"], info["height"]) != (960, 1280):
+        raise ValueError("MP4 未通过尺寸、编码或体积检查")
+    return info
+
+
+def cmd_gif(args):
+    if not 1 <= args.duration <= 3 or not 0 <= args.start < float("inf"):
+        raise ValueError("时长需为 1–3 秒，起点不能为负数")
+    if args.src_duration is not None and not 0.001 <= args.src_duration < float("inf"):
+        raise ValueError("截取时长必须为正数")
+    if args.frames and (args.start or args.src_duration or args.fps):
+        raise ValueError("--start、--src-duration 与 --fps 仅用于视频")
+    if args.video and args.ping_pong:
+        raise ValueError("--ping-pong 仅用于静态图序列")
+    out = Path(args.output)
+    movie = Path(args.wechat_mp4) if args.wechat_mp4 else None
+    if out.suffix.lower() != ".gif" or (movie and movie.suffix.lower() != ".mp4"):
+        raise ValueError("请使用 .gif 和 .mp4 文件扩展名")
+    size = (args.width, args.width * 4 // 3)
+    source_size = (960, 1280) if movie else size
+    if args.frames:
+        paths = frame_paths(args.frames)
+        count = len(paths) * 2 - 2 if args.ping_pong else len(paths)
+        if count > round(args.duration * 25):
+            raise ValueError("帧数超过每秒 25 张，请延长时长或减少图片")
+        if any(p.resolve() in (out.resolve(), movie.resolve() if movie else None) for p in paths):
+            raise ValueError("输出路径不能覆盖原图")
+        frames = load_stills(paths, source_size)
+        if args.ping_pong:
+            frames.extend(frames[-2:0:-1])
+    else:
+        if Path(args.video).resolve() in (out.resolve(), movie.resolve() if movie else None):
+            raise ValueError("输出路径不能覆盖原视频")
+        frames = read_video_frames(args, source_size, round(args.duration * (args.fps or 12)))
+
+    out.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=out.parent) as tmp:
+        staged = Path(tmp) / "loop.gif"
+        info = save_loop(frames, size, args.duration, staged)
+        staged.replace(out)
+    if movie:
+        try:
+            movie.parent.mkdir(parents=True, exist_ok=True)
+            with tempfile.TemporaryDirectory(dir=movie.parent) as movie_tmp:
+                encoded = Path(movie_tmp) / "cover.mp4"
+                info["mp4"] = {"output": str(movie), **write_cover_movie(frames, args.duration, encoded)}
+                encoded.replace(movie)
+        except (ValueError, OSError, RuntimeError) as exc:
+            raise ValueError(f"GIF 已保存至 {out}，MP4 导出失败：{exc}") from exc
+    print(json.dumps({"output": str(out), "source": "images" if args.frames else "video",
+                      **info}, ensure_ascii=False, indent=2))
+
+
 def cmd_video(args):
     """将 9:16 或 3:4 视频精准裁切并变速压制为微信 1–3 秒动态 MP4。"""
     ffmpeg = resolve_ffmpeg()
@@ -706,8 +854,22 @@ def cmd_proof(args):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="zhazha-red-packet-cover v2.0.0 微信动态红包封面")
+    parser = argparse.ArgumentParser(description="zhazha-red-packet-cover v2.1.0 微信动态红包封面")
     sub = parser.add_subparsers(dest="cmd", required=True)
+
+    gif = sub.add_parser("gif", help="把多张静态图或指定视频合成循环 GIF")
+    source = gif.add_mutually_exclusive_group(required=True)
+    source.add_argument("--frames", nargs="+", help="按播放顺序列出图片，或传入一个按文件名自然排序的目录")
+    source.add_argument("--video", help="指定要转为 GIF 的视频文件")
+    gif.add_argument("--output", required=True, help="循环 GIF 文件")
+    gif.add_argument("--duration", type=float, default=3, help="每轮 1–3 秒，默认 3 秒")
+    gif.add_argument("--width", type=int, choices=(240, 360, 480, 600, 720, 960), default=480)
+    gif.add_argument("--ping-pong", action="store_true", help="静态图往返播放，首尾不重复")
+    gif.add_argument("--start", type=float, default=0, help="视频截取起点，单位秒")
+    gif.add_argument("--src-duration", type=float, help="视频截取长度，默认与每轮时长相同")
+    gif.add_argument("--fps", type=int, choices=range(2, 26), help="视频每秒采样帧数，默认 12")
+    gif.add_argument("--wechat-mp4", help="同时从原始帧导出微信用静音 MP4")
+    gif.set_defaults(func=cmd_gif)
 
     p_st = sub.add_parser("static", help="生成 957×1278 ≤500KB 静态封面 JPG")
     p_st.add_argument("--input", required=True)
@@ -782,7 +944,10 @@ def main():
     p_pf.set_defaults(func=cmd_proof)
 
     args = parser.parse_args()
-    args.func(args)
+    try:
+        args.func(args)
+    except (ValueError, OSError, RuntimeError) as exc:
+        parser.error(str(exc))
 
 
 if __name__ == "__main__":

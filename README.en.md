@@ -2,17 +2,17 @@
 
 # WeChat Red Packet Cover
 
-Preview how a single illustration fits the opening screen and the narrow chat bubble. Turn a vertical video into a three-second cover and a longer cover story, or add a matching ornament to both views.
+Create a looping GIF from a sequence of still images. The skill uses a video only when you explicitly request it. You can export a silent MP4 for WeChat from the same frames without a video generation model.
 
 [Download the skill](https://github.com/Jacobzhazha/zhazha-red-packet-cover/releases/latest/download/zhazha-red-packet-cover.zip) · [Design prompts](skills/zhazha-red-packet-cover/templates/prompts.md) · [MIT License](LICENSE)
 
-![A lamb illustration with composition guides, opening screen and chat bubble](assets/preview.png)
+<p align="center"><img src="assets/lantern.gif" width="252" alt="A red lantern swings above the hills"></p>
 
 ## Install as a skill
 
 Unzip the download and place the entire `zhazha-red-packet-cover` folder under `~/.agents/skills/` for Codex or `~/.claude/skills/` for Claude Code. Run `python3 -m pip install -r requirements.txt` inside the folder with the Python environment your assistant uses. Start a new session and try this request with a photo attached.
 
-> Make a WeChat red packet cover from this photo of my cat. Show me the opening screen and chat bubble side by side. Keep both eyes visible in each crop.
+> Make a two-second looping red packet GIF of my cat blinking. Keep the camera still and export an MP4 for WeChat too.
 
 ## Try the sample locally
 
@@ -23,15 +23,18 @@ git clone https://github.com/Jacobzhazha/zhazha-red-packet-cover.git
 cd zhazha-red-packet-cover
 python3 -m pip install -r requirements.txt
 SCRIPT=skills/zhazha-red-packet-cover/scripts/pack_cover.py
+python3 "$SCRIPT" gif --frames assets/lantern --ping-pong --duration 2 --width 360 --output output/lantern.gif
 python3 "$SCRIPT" static --input assets/lamb.png --output output/cover.jpg
 python3 "$SCRIPT" preview --input output/cover.jpg --sender "小满" --wish "如意" --output output/preview.png
 ```
 
-Open `output/preview.png`. Swap in your own image or try an eight-second vertical clip. The first command below compresses 6.3 seconds of action into three seconds. The second keeps the full clip for the story.
+Open `output/lantern.gif` to see 13 images play forward and back over two seconds. Replace the folder with your own numbered files or list images after `--frames` in playback order. Omit `--ping-pong` for one-way motion. Use 1–3 seconds and up to 25 frames per second including the return trip. Add `--wechat-mp4 output/cover.mp4` for a separate upload file.
+
+For a video, select the clip explicitly. The first command compresses 6.3 seconds into a three-second GIF and MP4. The second keeps the full clip for the story.
 
 ```bash
-python3 "$SCRIPT" video --input clip.mp4 --start 0.4 --src-duration 6.3 --duration 3 --output output/cover.mp4
+python3 "$SCRIPT" gif --video clip.mp4 --start 0.4 --src-duration 6.3 --duration 3 --output output/cover.gif --wechat-mp4 output/cover.mp4
 python3 "$SCRIPT" story --input clip.mp4 --duration 8 --output output/story.mp4
 ```
 
-Run `python3 "$SCRIPT" --help` to see all eight commands. Use `pendant --help` for ornament sizing and placement.
+Run `python3 "$SCRIPT" --help` to see all commands. Use `pendant --help` for ornament sizing and placement.

@@ -9,6 +9,9 @@
 
 ## 文件
 
+- [ ] 动态 GIF 至少有两帧可见变化，循环没有意外停顿或错序。往返动作在端点不重复停留。
+- [ ] GIF 用于观看分享。需要提交微信时，另附 MP4，核对时长、取景和编码。
+
 - [ ] 静态图的 `compliant` 或动态视频的 `wechat_dynamic_compliant` 为 `true`。
 - [ ] 如有封面故事，核对 `wechat_story_compliant`、播放时长和取景。
 - [ ] 如有挂件，核对 `compliant_300kb`。气泡挂件的 `non_editable_nonzero_pixels` 应为 `0`，同时备好封面挂件。
