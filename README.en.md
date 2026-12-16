@@ -1,40 +1,45 @@
-[简体中文](README.md)
+<div align="center">
+  <h1>WeChat Red Packet Cover</h1>
+  <p>Make a three-second animated cover from a photo, a transparent illustration or the built-in artwork.</p>
+  <p><a href="https://github.com/Jacobzhazha/zhazha-red-packet-cover/releases/latest/download/zhazha-red-packet-cover.zip"><strong>Download the skill</strong></a> · <a href="README.md">简体中文</a> · <a href="LICENSE">MIT License</a></p>
+</div>
 
-# WeChat Red Packet Cover
+<p align="center">
+  <img src="assets/portal-preview.gif" width="31%" alt="Red doors open to reveal a lotus">
+  <img src="assets/koi-preview.gif" width="31%" alt="Two koi circle a pond">
+  <img src="assets/bloom-preview.gif" width="31%" alt="A gold and jade flower unfolds">
+</p>
 
-Create a looping GIF from a sequence of still images. The skill uses a video only when you explicitly request it. You can export a silent MP4 for WeChat from the same frames without a video generation model.
-
-[Download the skill](https://github.com/Jacobzhazha/zhazha-red-packet-cover/releases/latest/download/zhazha-red-packet-cover.zip) · [Design prompts](skills/zhazha-red-packet-cover/templates/prompts.md) · [MIT License](LICENSE)
-
-<p align="center"><img src="assets/lantern.gif" width="252" alt="A red lantern swings above the hills"></p>
+All three animations render locally without a video model or API key. The previews simulate the opening screen. The exported artwork leaves the sender, greeting and button to WeChat.
 
 ## Install as a skill
 
-Unzip the download and place the entire `zhazha-red-packet-cover` folder under `~/.agents/skills/` for Codex or `~/.claude/skills/` for Claude Code. Run `python3 -m pip install -r requirements.txt` inside the folder with the Python environment your assistant uses. Start a new session and try this request with a photo attached.
+Unzip the [skill package](https://github.com/Jacobzhazha/zhazha-red-packet-cover/releases/latest/download/zhazha-red-packet-cover.zip) and put the whole `zhazha-red-packet-cover` folder in `~/.agents/skills/` for Codex or `~/.claude/skills/` for Claude Code. Run `python3 -m pip install -r requirements.txt` inside the skill folder using the Python environment your assistant can access. Start a new session with file and terminal access and try this request.
 
-> Make a two-second looping red packet GIF of my cat blinking. Keep the camera still and export an MP4 for WeChat too.
+> Make a red packet cover with the built-in koi and lotus. Show me the opening animation and chat bubble. Include a five-second cover story and both ornaments.
 
-## Try the sample locally
+## Run the koi example locally
 
-Use Python 3.9+ and a Chinese font such as Noto Sans CJK for previews. The script processes local images and videos. For new artwork, use the prompts in your preferred image or video tool.
+Download the [source code](https://github.com/Jacobzhazha/zhazha-red-packet-cover/archive/refs/heads/main.zip). Run these commands from the repository root with Python 3.9 or later. On Windows you can use `py -3` in place of `python3`.
 
 ```bash
-git clone https://github.com/Jacobzhazha/zhazha-red-packet-cover.git
-cd zhazha-red-packet-cover
 python3 -m pip install -r requirements.txt
-SCRIPT=skills/zhazha-red-packet-cover/scripts/pack_cover.py
-python3 "$SCRIPT" gif --frames assets/lantern --ping-pong --duration 2 --width 360 --output output/lantern.gif
-python3 "$SCRIPT" static --input assets/lamb.png --output output/cover.jpg
-python3 "$SCRIPT" preview --input output/cover.jpg --sender "小满" --wish "如意" --output output/preview.png
+python3 skills/zhazha-red-packet-cover/scripts/make.py --doctor
+python3 skills/zhazha-red-packet-cover/scripts/make.py --demo --story 5 --motion-preview --sender "渣渣的赛博宇宙" --wish "年年有余，岁岁安康" --out koi-sample
 ```
 
-Open `output/lantern.gif` to see 13 images play forward and back over two seconds. Replace the folder with your own numbered files or list images after `--frames` in playback order. Omit `--ping-pong` for one-way motion. Use 1–3 seconds and up to 25 frames per second including the return trip. Add `--wechat-mp4 output/cover.mp4` for a separate upload file.
+Open `koi-sample/preview/wechat.mp4` to see the animation and `preview/layout.png` to check the [chat bubble crop](assets/koi-layout.png). Choose either `upload/cover.mp4` or `upload/cover.jpg` for the main cover. The story and ornaments are in the same folder. Choose a new output directory for each run.
 
-For a video, select the clip explicitly. The first command compresses 6.3 seconds into a three-second GIF and MP4. The second keeps the full clip for the story.
+## Use your own artwork
 
-```bash
-python3 "$SCRIPT" gif --video clip.mp4 --start 0.4 --src-duration 6.3 --duration 3 --output output/cover.gif --wechat-mp4 output/cover.mp4
-python3 "$SCRIPT" story --input clip.mp4 --duration 8 --output output/story.mp4
-```
+| Input | Option | Result |
+| --- | --- | --- |
+| Family portrait | `--preset portal --background family.jpg` | Doors open onto the photo |
+| Transparent pet portrait | `--preset theatre --hero cat.png --pendant cat.png` | A stage entrance and two ornaments |
+| Layered illustrations | `--scene skills/zhazha-red-packet-cover/templates/duet.json` | A sample with independent motion paths |
+| Colors | `--preset bloom --base "#082B33" --gold "#FFE1A1" --accent "#129987"` | A flower opens and closes |
+| Existing video | `--video clip.mp4 --start 0.4 --span 6.3` | A 6.3-second excerpt compressed to three seconds |
 
-Run `python3 "$SCRIPT" --help` to see all commands. Use `pendant --help` for ornament sizing and placement.
+Replace `--demo --story 5` in the example with one of these options. Set `COVER_FONT` to a Chinese font file if needed, or `FFMPEG_BIN` to an FFmpeg executable with libx264 support.
+
+[Skill guide](skills/zhazha-red-packet-cover/SKILL.md) · [Layer animation](skills/zhazha-red-packet-cover/references/animation.md) · [Design ideas](skills/zhazha-red-packet-cover/templates/styles.md)

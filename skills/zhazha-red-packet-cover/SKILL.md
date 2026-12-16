@@ -1,70 +1,71 @@
 ---
 name: zhazha-red-packet-cover
-description: 制作微信红包封面、循环 GIF、破框挂件和聊天气泡预览。动态红包默认用多张静态图合成 GIF，用户明确指定视频时才走视频转 GIF。支持静态封面和微信用 MP4 导出。Use for WeChat red packet covers and animated red envelopes.
+description: 制作或处理微信红包封面。用于把主题、图片、透明挂件或已有视频制成静态 JPG、3 秒动态 MP4、3:5 封面故事、破框双挂件与模拟预览。支持无视频模型的本地分层动画、双鲤游动和纯代码金莲，也可接收宿主生成的原片。用于红包视觉素材，不处理支付或发红包。
 license: MIT
 metadata:
+  version: "3.0.0"
   author: 渣渣的赛博宇宙
-  version: "2.1.0"
 ---
 
 # 微信动态红包封面
 
-- 用户只说“做个动态红包”“让这张图动起来”或“做成 GIF”，默认走多图流程。提供了视频附件但没指定使用它，也不要自动改走视频流程。
-- 用户明确说“生成视频再做红包”“用这段视频”或“视频转 GIF”，才走视频流程。用户只要 MP4、静态图、挂件或设计稿时，按指定形式交付。
-- 先交付循环 GIF。需要在微信提交时，同时用原始帧导出 MP4，说明 GIF 用于观看分享，MP4 用于提交。只要 GIF 时省略 `--wechat-mp4`。
+用户说出主题或给出素材后，优先直接交付可查看的文件。只在主题缺失、权限或投入会改变结果时提问。用户指定静态时只做静态。以当前技能目录为根解析所有相对路径。输出到用户工程里的**新目录**，保留输入和旧版结果。
 
-以下命令以技能目录为基准。实际运行时把脚本路径解析到本技能目录，输入和输出放在用户的工作目录，保留原素材。Python 3.9+，依赖见 [requirements.txt](requirements.txt)。
+## 先判断可用能力
 
-## 默认流程 · 多张静态图合成 GIF
+从当前宿主的工具列表核对图片生成、视频生成、可执行命令及文件读写。宿主自带的工具与这个包里的脚本分开判断。不要探测密钥、假设已订阅或自行启用付费服务。用户有指定工具时沿用，任何需要新增费用、上传私人素材或切换到其他外部模型的动作先确认。
 
-1. 先用已有图片。只有主题或一张参考图时，使用可用的生图或改图能力逐张生成同一动作的连续画面。没有生图能力时，给出可直接使用的[分帧提示词](templates/prompts.md)，请用户提供缺少的图片。不要自行调用视频模型。
-2. 选一个清楚的动作，固定角色、机位、光线、背景和尺寸。以同一张基准图作参考，只改变动作相关部分。建议先画 6–12 张，每张独立保存为 3:4 竖图，按播放顺序命名。已有完整序列直接使用。避免把拼图、预览或无变化的重复图混进去。
-3. 上方留出头像和祝福语的位置，焦点放在高度约 40%–60% 处，底部 15% 留给按钮。参考[画布坐标](references/wechat-2026-official-spec.md)。
-4. 对照动作选择播放顺序。眨眼、摆动适合往返，首尾已衔接的动作和单向动作按原顺序播放。脚本按序展示原帧，不会自动补画中间动作。跳动明显时补画过渡帧。
+在已授权的命令环境运行 `python3 scripts/make.py --doctor`，Windows 可换成 `py -3`。Python 3.9+，Pillow 9.2+、NumPy、imageio-ffmpeg。优先使用现成环境，缺包时依照宿主权限在项目隔离环境安装 `python3 -m pip install "Pillow>=9.2" numpy imageio-ffmpeg`。另可用 `FFMPEG_BIN` 指向本机带 libx264 的 FFmpeg。中文预览优先使用系统中的 MiSans，缺字时设置 `COVER_FONT` 指向可用的中文字体。字体不可用时检查报告中的跳过项。
 
-```bash
-python3 scripts/pack_cover.py gif --frames frames/ --duration 2 --ping-pong --output output/cover.gif
-python3 scripts/pack_cover.py gif --frames 01.png 02.png 03.png 04.png --duration 1 --output output/cover.gif --wechat-mp4 output/cover.mp4
-```
+| 情况 | 选择和动作 |
+|---|---|
+| 已有视频、只需处理主图或制作挂件 | D。优先复用用户素材，只有照片且要求动画转 B |
+| 复杂角色表演、跑动或视角变化，已有允许使用的视频工具 | A。按下文生成并拿到本地原片后再封装 |
+| 无视频工具，有画面素材或可以生图，或明确要求程序动画 | B。按主体选择合适的运动方式，生成分层素材后本地渲染 |
+| 没有生图工具，但能跑代码 | 可用 B 自带的锦鲤场景，或用 C 绘制金线莲花。若不符合主题，设计新的程序场景或索取必要素材，不能擅自换题 |
+| 只能对话，不能执行脚本 | 交付分层设计、可复制的素材提示词和对应本地命令，标出缺的工具和文件。不能声称已生成成片 |
 
-两条命令择一。目录按文件名数字顺序读取，逐个指定文件时遵照传入顺序。每轮 1–3 秒，默认 3 秒。默认宽 480 px，体积较大时可用 `--width 360`。播放帧数含回程，每秒最多 25 张。打开 GIF 核对动作与循环衔接，确认角色、背景和配色稳定。
+## B · 图像与程序动画
 
-## 用户指定视频 · 视频转 GIF
+先读 [舞台与素材分工](references/stage.md)，按需选 [12 种风格](templates/styles.md)。形象、颜色和场景由用户主题决定。先让主要动作成立，再加光影。避免整图缩放、晃动或飘粒子冒充主体表演。
 
-用户指定已有视频时直接取用。用户要求生成视频时，使用其指定的可用视频工具生成原片，再提取画面；缺少必要的视频工具或素材时说明缺口。若需要 9:16 输入，可先对首尾帧分别执行 `extend9x16`。
-
-```bash
-python3 scripts/pack_cover.py gif --video clip.mp4 --start 0.4 --src-duration 6.3 --duration 3 --fps 12 --output output/cover.gif --wechat-mp4 output/cover.mp4
-```
-
-上例从 0.4 秒开始取 6.3 秒动作，压成 3 秒。按素材调整截取范围。默认取开头一轮的时长。GIF 不含声音，附带的 MP4 也静音。
-
-## 单独导出静态图、视频或封面故事
+- `koi` 用空水面作背景，程序以连续脊柱、鳞面法线、胸鳍和双叶尾鳍生成一红白一金两条鱼。图片中不要预先画鱼。可选 `--ornament` 独立透明花朵和 `--foreground` 全幅透明近景。内置例可直接运行。
+- `portal` 适合有完整场景的竖图或门后展示的物件。门板随转轴开合，有实际透视与遮挡。
+- `theatre` 适合透明角色从纸雕布景后升起。用 `--hero` 放主体，`--background` 放不含重复角色的环境。若无合适透明角色，可改用整图配宫门。
+- 主体要自行眨眼、走动或说话时，转 A 或准备对应关节及逐帧动作。不要把单张照片强行拉变形。
+- `layers` 可把其他主题拆成透明关节部件，按 [分层动画接口](references/animation.md) 编写本地 JSON。用 `--scene 场景.json` 运行，支持父子关节、转轴、层级和相位。先检查关键帧和首尾衔接。
 
 ```bash
-python3 scripts/pack_cover.py static --input hero.png --output output/cover.jpg
-python3 scripts/pack_cover.py extend9x16 --input start.jpg --output output/start-tall.jpg
-python3 scripts/pack_cover.py video --input clip.mp4 --start 0.4 --src-duration 6.3 --duration 3 --output output/cover.mp4
-python3 scripts/pack_cover.py story --input clip.mp4 --duration 8 --output output/story.mp4
+python3 scripts/make.py --demo --story 5 --motion-preview --out koi-sample
+python3 scripts/make.py --mode B --preset koi --background pond.jpg --ornament lotus.png --pendant lotus.png --out pond-set
+python3 scripts/make.py --scene templates/duet.json --out duet-set
+python3 scripts/make.py --preset portal --background scene.jpg --out door-set
+python3 scripts/make.py --preset theatre --hero cat.png --foreground branches.png --out stage-set
 ```
 
-## 挂件和预览
+## A · 用宿主工具生成视频
 
-用独立的白底或透明底素材制作挂件。白色主体优先用透明 PNG 配合 `--skip-matte`，避免误删高光。气泡挂件和封面挂件配套导出。
+参考 [生图和动作示例](templates/prompts.md)。优先设计最终亮相帧，再用相同机位和光源准备起始帧。支持首尾帧时同时传入，支持单图时只提供起始帧和明确运动方向。若模型仅支持 9:16 输入，用 `scripts/pack_cover.py extend9x16` 分别扩边。拿到原片后看实际时间轴，选择完整动作段，不照搬示例时间。无工具或授权时换 B 或接收用户提供的原片。本包不含第三方模型 API。
 
 ```bash
-python3 scripts/pack_cover.py pendant --kind cover --input bow.png --anchor top-right --width 435 --rotate -8 --output output/bow-cover.png
-python3 scripts/pack_cover.py pendant --kind bubble --input bow.png --anchor top-right --height 88 --output output/bow-bubble.png
-python3 scripts/pack_cover.py preview --input output/cover.jpg --cover-pendant output/bow-cover.png --bubble-pendant output/bow-bubble.png --sender "小满" --wish "如意" --output output/preview.png
-python3 scripts/pack_cover.py showcase --inputs first.jpg second.jpg --labels "朱门启春" "鎏金造物" --output output/compare.png
+python3 scripts/make.py --mode A --video original-8s.mp4 --start 0.4 --span 6.3 --story 8 --out video-set
 ```
 
-没有挂件时省略相应参数。预览使用静态图，动态封面可选取代表帧。打开预览确认祝福语、主体和按钮的位置，再按[提交前检查](references/review-checklist.md)核对实际文件。向用户说明输出文件的位置和用途，区分本地预览与平台审核结果。
+## C · 纯代码动画
 
-## 创作自述
-
-仅在用户需要且确认声明内容属实时使用 `proof`。它会写入原创、素材权属及无偿发放声明，作者、工具、风格与提示词均应由真实创作记录提供。
+`bloom` 让三层共 30 片花瓣依次舒展、回收，金线和珠饰随相位变化。配色可独立调整。
 
 ```bash
-python3 scripts/pack_cover.py proof --input output/cover.jpg --author "$AUTHOR" --style "$STYLE" --tool "$TOOL" --prompt "$PROMPT" --output output/record.png
+python3 scripts/make.py --mode C --preset bloom --base "#082B33" --gold "#FFE1A1" --accent "#129987" --out jade-set
 ```
+
+## D · 素材加工与交付
+
+```bash
+python3 scripts/make.py --mode D --video clip.mp4 --story 3 --out clip-set
+python3 scripts/make.py --image photo.jpg --pendant bow.png --out still-set
+```
+
+未指定时间段时用源片前 3 秒。故事取原片开头至指定长度，B/C 独立渲染一整轮。其他参数、单项处理和批次自查见 [命令与验收](references/checks.md)。尺寸和区域见 [模板坐标](references/wechat-2026-official-spec.md)。
+
+交付时把 `upload` 中的封面原件与 `preview` 模拟展示分开，预览按钮、祝福语、人物名不能烧入原片。查看报告和实际图像，重点看运动中是否遮脸、是否闪跳、聊天气泡取景是否合适。对用户说明采用的模式、产物与未完成项。实际创作过程可按输入生成记录，不能捏造来源、版权或过审结果。用户未授权操作微信后台时止于文件交付。

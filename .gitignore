@@ -1,8 +1,14 @@
 __pycache__/
 *.py[cod]
 .DS_Store
+Thumbs.db
 .venv/
-tmp/
-output/
+.env
 *.mp4
 *.webm
+output/
+koi-sample/
+family-cover/
+cat-cover/
+family.jpg
+cat.png
